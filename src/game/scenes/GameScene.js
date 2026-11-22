@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHARACTERS, ENEMIES, BOSSES, WAVE_SECONDS, DEFAULT_WEAPONS } from '../../data/catalog.js';
+import { CHARACTERS, ENEMIES, BOSSES, WAVE_SECONDS, DEFAULT_WEAPONS, SKINS } from '../../data/catalog.js';
 import { rollUpgrades, applyUpgrade } from '../../data/upgrades.js';
 import { ENEMY_CAP, spawnInterval, spawnCount, computeScore, enemyHpScale, enemyDmgScale } from '../../shared/rules.js';
 import { ARENAS } from '../../data/arenas.js';
@@ -91,6 +91,8 @@ export default class GameScene extends Phaser.Scene {
       armor: 0, cdr: 0, proj: 0, luck: 0
     };
     this.stats.hp = this.stats.maxHp;
+    const perk = SKINS[cfg.skin] && SKINS[cfg.skin].perk;      // a few special skins carry a small built-in perk
+    if (perk && perk.luck) this.stats.luck += perk.luck;
     // Starting values: stat upgrades are capped relative to these.
     this.stats.base = { maxHp: this.stats.maxHp, speed: this.stats.speed, atk: 1, dmg: 1, pickup: this.stats.pickup, xpMult: this.stats.xpMult };
     this.fx = sanitizeCosmetics(cfg.cosmetics);   // equipped cosmetic effects: {trail, aura, kill}

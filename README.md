@@ -75,6 +75,7 @@ It unlocks the title and equips it if you have none equipped. Equip or swap it a
 ```sql
 select public.grant_item('PlayerName', 'skin', 'knight_arctic');
 ```
+  **Jack Frost** is a second hidden, hand-granted skin (Elf): `select public.grant_item('PlayerName', 'skin', 'elf_jackfrost');`. It carries a small built-in perk, +0.2 luck (rarer level-up cards show up a bit more often), set by `perk` on the skin in `src/data/catalog.js`. Nothing else changes.
   The same function can grant any item (`'character'`, `'skin'`, `'weapon'`, `'mod'`, `'cosmetic'`). In demo mode the Settings button grants it locally.
 
 ## Fast actions (why buying and equipping are quick)

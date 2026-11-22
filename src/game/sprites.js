@@ -65,7 +65,12 @@ const ARCTIC_SPIDER = [
   '............', '.K........K.', '..K.WBBW.K..', '..KKEBBEKK..', 'KK.DBLLBD.KK', '.KKBWLLBBKK.',
   'KK.BBLLBW.KK', '.KKDBLLBDKK.', '..K.DBBD.K..', '.K..DDDD..K.', '.K........K.', '............'
 ];
+const JACK_FROST = [
+  '..W.W..W.W..', '..WWWWWWWW..', '.WWHWWWWHWW.', 'IWWSSSSSSWW.', 'T.SESSSSES..', 'T.SSSKKSSS..',
+  'T.BBBBBBBBB.', 'TBBBFBBFBBBS', 'TBBBBBBBBBB.', 'T.BBBBBBBB..', 'T.PP....PP..', 'T.SS....SS..'
+];
 export const SKIN_ART = {
+  elf_jackfrost: { rows: JACK_FROST, pal: { W: '#f4fbff', H: '#c4defa', S: '#d7ecff', E: '#2a7bd8', K: '#3a4a6a', B: '#3d7fd1', F: '#cdeeff', P: '#7a5a3a', T: '#8a5a2b', I: '#7fe8ff' } },
   knight_arctic: { rows: ARCTIC_SPIDER, pal: { K: '#2b2320', D: '#4a3c30', B: '#7a6552', L: '#e6dfd0', W: '#ffffff', E: '#ffd54a' } }
 };
 export const skinRows = (spriteId, skinId) => (skinId && SKIN_ART[skinId] ? SKIN_ART[skinId].rows : SPRITES[spriteId].rows);

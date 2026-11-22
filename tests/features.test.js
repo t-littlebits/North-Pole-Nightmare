@@ -18,6 +18,7 @@ const { ARENAS, ARENA_IDS, randomArena } = await import('../src/data/arenas.js')
 const modsData = await import('../src/data/mods.js');
 const { MODS, MOD_LIST, MAX_SLOTS, canEquip, sanitizeLoadout, rollPresentMods, rollModDrop, MOD_CRATE_PRICE, ACHIEVEMENT_MODS } = modsData;
 const { saveSettings } = await import('../src/lib/settings.js');
+const { rollRarity } = await import('../src/data/upgrades.js');
 const { SPRITES } = await import('../src/game/sprites.js');
 const { WEAPONS, CHARACTER_IDS, ENEMIES, MAX_POINTS_PER_KILL, MAX_WEAPON_LEVEL } = await import('../src/data/catalog.js');
 const { enemyHpScale, enemyDmgScale } = await import('../src/shared/rules.js');
@@ -757,7 +758,7 @@ test('Arctic wolf spider skin: hidden until owned, not buyable, has its own art'
   assert.equal(sp.character, 'knight'); assert.equal(sp.name, 'Arctic Wolf Spider'); assert.equal(sp.hidden, true); assert.equal(sp.source, 'secret');
   assert.equal(isSkinVisible(sp, false), false, 'not shown in the collection when not owned');
   assert.equal(isSkinVisible(sp, true), true);
-  for (const other of Object.values(SKINS)) if (other.id !== sp.id) assert.equal(isSkinVisible(other, false), true, `${other.id} stays visible`);
+  for (const other of Object.values(SKINS)) if (other.id !== sp.id) assert.equal(isSkinVisible(other, false), !other.hidden, `${other.id} visibility follows its own hidden flag`);
   assert.equal(skinRows('knight', 'knight_arctic'), SKIN_ART.knight_arctic.rows);
   assert.notEqual(skinRows('knight', 'knight_classic'), SKIN_ART.knight_arctic.rows);
   assert.equal(skinRows('knight', null), SPRITES.knight.rows);
@@ -820,4 +821,83 @@ test('demo backend: buying and equipping effects, and the secret skin', async ()
   await demo.select({ character: 'knight', skin: 'knight_arctic' });
   assert.equal((await demo.getMe()).profile.equipped.knight, 'knight_arctic');
   await demo.resetAll();
+});
+
+// ---------------- Jack Frost (hand-granted elf skin with a luck perk) ----------------
+test('Jack Frost: a hidden, hand-granted elf skin with its own art', () => {
+  const jf = SKINS.elf_jackfrost;
+  assert.equal(jf.name, 'Jack Frost'); assert.equal(jf.character, 'elf');
+  assert.equal(jf.source, 'secret'); assert.equal(jf.hidden, true); assert.equal(jf.price, 0);
+  assert.equal(isSkinVisible(jf, false), false); assert.equal(isSkinVisible(jf, true), true);
+  assert.equal(skinRows('elf', 'elf_jackfrost'), SKIN_ART.elf_jackfrost.rows);
+  assert.notEqual(skinRows('elf', 'elf_classic'), SKIN_ART.elf_jackfrost.rows);
+});
+
+test('every skin with custom art is well formed (12x12, palette complete, no floating pixels)', () => {
+  assert.ok(Object.keys(SKIN_ART).length >= 2);
+  for (const [id, art] of Object.entries(SKIN_ART)) {
+    assert.ok(SKINS[id], `${id} is a real skin`);
+    assert.equal(art.rows.length, 12, id);
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
+      assert.equal(art.rows[y].length, 12, `${id} row ${y}`);
+      const c = art.rows[y][x];
+      if (c === '.') continue;
+      assert.ok(art.pal[c], `${id}: palette for ${c}`);
+      let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && art.rows[y + dy]?.[x + dx] && art.rows[y + dy][x + dx] !== '.') n++;
+      assert.ok(n > 0, `${id}: floating pixel at ${x},${y}`);
+    }
+  }
+});
+
+test('Jack Frost perk: a small luck bonus applied at the start of a run, only for this skin', () => {
+  const jf = SKINS.elf_jackfrost;
+  assert.deepEqual(jf.perk, { luck: 0.2 });
+  assert.match(jf.perkText, /luck/i);
+  assert.ok(jf.perk.luck > 0 && jf.perk.luck <= 0.25, 'a bit, not a lot');
+  const withSkin = make('elf', { skin: 'elf_jackfrost' });
+  const plain = make('elf', { skin: 'elf_classic' });
+  const other = make('santa', { skin: 'santa_gold' });
+  assert.equal(withSkin.stats.luck, 0.2);
+  assert.equal(plain.stats.luck, 0);
+  assert.equal(other.stats.luck, 0);
+  for (const sk of Object.values(SKINS)) if (sk.id !== 'elf_jackfrost') assert.equal(sk.perk, undefined, `${sk.id} has no perk`);
+  // it stays inside the normal luck ceiling and keeps stacking with the Holly Charm upgrade
+  for (let i = 0; i < 40; i++) applyUpgrade({ kind: 'stat', id: 'luck', mult: 4 }, withSkin.stats, withSkin.weapons);
+  assert.equal(withSkin.stats.luck, 0.5);
+  assert.ok(isMaxed('luck', withSkin.stats));
+});
+
+test('Jack Frost perk: luck really does shift upgrade rarities, without touching any other stat', () => {
+  const share = (luck) => {
+    let better = 0; const N = 10000;
+    for (let i = 0; i < N; i++) if (rollRarity({ wave: 1, luck }, () => (i + 0.5) / N) !== 'common') better++;
+    return better / N;
+  };
+  assert.ok(share(0.2) > share(0), `${share(0.2)} vs ${share(0)}`);
+  assert.ok(share(0.2) - share(0) < 0.05, 'a modest shift (under 5 points)');
+  const a = make('elf', { skin: 'elf_jackfrost' }), b = make('elf', { skin: 'elf_classic' });
+  for (const k of ['maxHp', 'speed', 'atk', 'dmg', 'pickup', 'regen', 'crit', 'xpMult', 'armor', 'cdr', 'proj']) assert.equal(a.stats[k], b.stats[k], k);
+});
+
+test('Jack Frost works in a run', () => {
+  const s = make('elf', { skin: 'elf_jackfrost' });
+  drive(s, 15);
+  assert.ok(s.run.kills > 0);
+});
+
+test('demo backend: Jack Frost is granted by hand and then selectable', async () => {
+  await demo.resetAll();
+  await demo.signUp({ username: 'FrostTester' });
+  await assert.rejects(() => demo.buy('skin', 'elf_jackfrost'), /cannot be bought/);
+  await assert.rejects(() => demo.select({ character: 'elf', skin: 'elf_jackfrost' }), /not unlocked/);
+  await demo.grantOwner();
+  await demo.select({ character: 'elf', skin: 'elf_jackfrost' });
+  assert.equal((await demo.getMe()).profile.equipped.elf, 'elf_jackfrost');
+  await demo.resetAll();
+});
+
+test('the collection shows the perk line and the catalogue knows the skin', () => {
+  const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert.ok(read('src/pages/CollectionPage.jsx').includes('s.perk &&'));
+  assert.ok(read('supabase/catalog.sql').includes("'elf_jackfrost', 0, null, 'elf', 'secret', 'legendary'"));
 });

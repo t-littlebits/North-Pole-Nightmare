@@ -59,6 +59,7 @@ export const SKINS = {
   reindeer_snow: { id: 'reindeer_snow', character: 'reindeer', name: 'Snow Reindeer', rarity: 'rare', price: 500, source: 'shop', palette: { N: '#e8eef5', D: '#9fb4c7', T: '#ffffff', A: '#c9a66b' } },
   knight_classic: { id: 'knight_classic', character: 'knight', name: 'Classic Knight', rarity: 'common', price: 0, source: 'default', palette: {} },
   knight_royal: { id: 'knight_royal', character: 'knight', name: 'Royal Knight', rarity: 'epic', price: 0, source: 'advent', palette: { S: '#ffd166', I: '#b57cff' } },
+  elf_jackfrost: { id: 'elf_jackfrost', character: 'elf', name: 'Jack Frost', rarity: 'legendary', price: 0, source: 'secret', hidden: true, palette: {}, perk: { luck: 0.2 }, perkText: '+20% luck: rarer upgrades appear more often.' },
   knight_arctic: { id: 'knight_arctic', character: 'knight', name: 'Arctic Wolf Spider', rarity: 'legendary', price: 0, source: 'secret', hidden: true, palette: {} },
   knight_dark: { id: 'knight_dark', character: 'knight', name: 'Burnt Knight', rarity: 'rare', price: 600, source: 'shop', palette: { B: '#4a2a18', S: '#6b6b7a', I: '#d0d0d0' } }
 };

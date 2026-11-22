@@ -89,7 +89,7 @@ export default function GamePage() {
         <p className="muted">Starts with <b>{WEAPONS[CHARACTERS[character].weapon].name}</b>. {CHARACTERS[character].blurb}</p>
         {mySkins.length > 1 && (
           <div className="chips" aria-label="Skins">
-            {mySkins.map((s) => <button key={s.id} className={`chip ${chosenSkin === s.id ? 'on' : ''}`} style={{ borderColor: RARITIES[s.rarity].color }} onClick={() => setSkin(s.id)}>{s.name}</button>)}
+            {mySkins.map((s) => <button key={s.id} title={s.perkText} className={`chip ${chosenSkin === s.id ? 'on' : ''}`} style={{ borderColor: RARITIES[s.rarity].color }} onClick={() => setSkin(s.id)}>{s.name}</button>)}
           </div>
         )}
         {boosts.length > 0 && (

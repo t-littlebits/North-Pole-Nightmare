@@ -97,6 +97,7 @@ export default function CollectionPage() {
                   <Hero character={cid} skin={s.id} px={7} />
                   <strong>{s.name}</strong>
                   <span className="small-text" style={{ color: RARITIES[s.rarity].color }}>{RARITIES[s.rarity].name}{s.source === 'advent' ? ' · exclusive' : ''}</span>
+                  {s.perk && <span className="small-text gold">Perk: {s.perkText}</span>}
                   {has ? <ActionButton pending={isPending(itemKey('skin', s.id))} pendingLabel="Saving…" disabled={equipped || !owns('character', cid)} onClick={() => select({ character: cid, skin: s.id }, `${s.name} equipped`, itemKey('skin', s.id))}>{equipped ? 'Equipped' : owns('character', cid) ? 'Equip' : 'Unlock hero first'}</ActionButton>
                     : s.source === 'shop' ? <><Price price={s.price} /><BuyButton type="skin" id={s.id} name={s.name} price={s.price} /></>
                       : <Source type="skin" id={s.id} />}
