@@ -21,7 +21,7 @@ const { saveSettings } = await import('../src/lib/settings.js');
 const { rollRarity } = await import('../src/data/upgrades.js');
 const { SPRITES } = await import('../src/game/sprites.js');
 const { WEAPONS, CHARACTER_IDS, ENEMIES, MAX_POINTS_PER_KILL, MAX_WEAPON_LEVEL } = await import('../src/data/catalog.js');
-const { enemyHpScale, enemyDmgScale } = await import('../src/shared/rules.js');
+const { enemyHpScale, enemyDmgScale, ENEMY_CAP, REFERENCE_CAP, capCompensation, capDamageFactor, demandAlive, spawnInterval, spawnCount } = await import('../src/shared/rules.js');
 const { ADVENT_REWARDS } = await import('../src/data/advent.js');
 const { BOSSES, CHARACTERS } = await import('../src/data/catalog.js');
 const { rollUpgrades, applyUpgrade, STAT_UPGRADES, FINISHERS, CAPS, isMaxed, describeCard } = await import('../src/data/upgrades.js');
@@ -678,11 +678,10 @@ test('partly maxed builds are topped up to three cards with finishing touches', 
 
 
 test('upgrade limits leave the enemies exactly as they were', () => {
-  const old = (w) => 1 + (w - 1) * 0.18 + Math.pow(w, 1.5) * 0.03;      // the curve from the balance update
   const s = make('santa');
   s.run.wave = 15;
   const e = s.spawnEnemy('snowman', 100, 100);
-  assert.ok(Math.abs(e.maxHp - ENEMIES.snowman.hp * old(15)) < 1e-6);
+  assert.ok(Math.abs(e.maxHp - ENEMIES.snowman.hp * enemyHpScale(15)) < 1e-6);
   maxEverything(s);
   const e2 = s.spawnEnemy('snowman', 100, 100);
   assert.equal(e2.maxHp, e.maxHp, 'enemy health does not depend on your upgrades');
@@ -900,4 +899,93 @@ test('the collection shows the perk line and the catalogue knows the skin', () =
   const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
   assert.ok(read('src/pages/CollectionPage.jsx').includes('s.perk &&'));
   assert.ok(read('supabase/catalog.sql').includes("'elf_jackfrost', 0, null, 'elf', 'secret', 'legendary'"));
+});
+
+// ---------------- enemy cap and its compensation ----------------
+test('enemy cap: lower than before, and the compensation is derived from it', () => {
+  assert.ok(ENEMY_CAP < REFERENCE_CAP && ENEMY_CAP === 70 && REFERENCE_CAP === 160);
+  for (let w = 1; w <= 12; w++) assert.equal(capCompensation(w), 1, `no compensation while a wave is smaller than the cap (wave ${w})`);
+  let prev = 1;
+  for (let w = 1; w <= 60; w++) {
+    const c = capCompensation(w);
+    assert.ok(c >= prev - 1e-12, `never decreases (wave ${w})`);
+    assert.ok(c <= REFERENCE_CAP / ENEMY_CAP + 1e-9, 'never more than old cap / new cap');
+    prev = c;
+  }
+  assert.ok(capCompensation(15) > 1.1 && capCompensation(20) > 1.8);
+  assert.ok(Math.abs(capCompensation(40) - REFERENCE_CAP / ENEMY_CAP) < 1e-9, 'levels off at the full ratio');
+  // it is exactly "old crowd / new crowd"
+  for (const w of [14, 18, 22]) assert.ok(Math.abs(capCompensation(w) - Math.min(REFERENCE_CAP, demandAlive(w)) / Math.min(ENEMY_CAP, demandAlive(w))) < 1e-12);
+});
+
+test('enemy cap: health gets the full compensation, damage only its square root', () => {
+  const baseHp = (w) => 1 + (w - 1) * 0.18 + Math.pow(w, 1.5) * 0.03;
+  const baseDmg = (w) => 1 + (w - 1) * 0.06;
+  for (const w of [1, 5, 10, 12]) { assert.ok(Math.abs(enemyHpScale(w) - baseHp(w)) < 1e-12); assert.ok(Math.abs(enemyDmgScale(w) - baseDmg(w)) < 1e-12); }
+  for (const w of [15, 20, 25, 30, 40]) {
+    assert.ok(Math.abs(enemyHpScale(w) - baseHp(w) * capCompensation(w)) < 1e-9, `hp ${w}`);
+    assert.ok(Math.abs(enemyDmgScale(w) - baseDmg(w) * Math.sqrt(capCompensation(w))) < 1e-9, `dmg ${w}`);
+    assert.ok(enemyHpScale(w) > baseHp(w) && enemyDmgScale(w) > baseDmg(w));
+    assert.ok(enemyDmgScale(w) / baseDmg(w) < enemyHpScale(w) / baseHp(w), 'damage is compensated less than health');
+  }
+  for (let w = 2; w <= 60; w++) { assert.ok(enemyHpScale(w) > enemyHpScale(w - 1)); assert.ok(enemyDmgScale(w) > enemyDmgScale(w - 1)); }
+  assert.ok(Math.abs(capDamageFactor(25) - Math.sqrt(capCompensation(25))) < 1e-12);
+});
+
+test('enemy cap: the game never has more enemies alive than the cap', () => {
+  const s = make('santa');
+  let peak = 0;
+  for (let i = 0; i < 115 * 60; i++) {                       // ~115 seconds: enemies are never killed here, so the cap must bind
+    s.t += 16; s.stats.hp = s.stats.maxHp;
+    s.update(s.t, 16);
+    peak = Math.max(peak, s.enemies.getLength());
+    assert.ok(s.enemies.getLength() <= ENEMY_CAP, `frame ${i}: ${s.enemies.getLength()} enemies`);
+  }
+  assert.equal(peak, ENEMY_CAP, 'and the cap was actually reached');
+  assert.ok(s.run.wave >= 4);
+});
+
+test('enemy cap: a spawn burst is trimmed to the room that is left', () => {
+  const s = make('santa');
+  s.run.wave = 20;                                           // 6 enemies per spawn tick
+  for (let i = 0; i < ENEMY_CAP - 2; i++) s.spawnEnemy('elf', s.player.x + 400, s.player.y);
+  s.spawnAcc = spawnInterval(20) + 1;
+  s.waveMs = 0;
+  s.updateSpawns(1);
+  assert.equal(s.enemies.getLength(), ENEMY_CAP, 'only the 2 that fit were added');
+  s.spawnAcc = spawnInterval(20) + 1; s.updateSpawns(1);
+  assert.equal(s.enemies.getLength(), ENEMY_CAP);
+  assert.ok(spawnCount(20) === 6);
+});
+
+test('enemy cap: the naughty-list present respects the cap (but always bites a little)', () => {
+  const s = make('santa');
+  for (let i = 0; i < ENEMY_CAP - 2; i++) s.spawnEnemy('elf', s.player.x + 400, s.player.y);
+  const real = Math.random;
+  try {
+    Math.random = () => 0.99;                                // lands on the last table entry: the cursed present
+    s.openPresent();
+  } finally { Math.random = real; }
+  const n = s.enemies.getLength();
+  assert.ok(n >= ENEMY_CAP && n <= ENEMY_CAP + 2, `${n} enemies: filled the room, plus a few`);
+});
+
+test('enemy cap: ranged enemy shots get the same square-root compensation', () => {
+  const s = make('santa');
+  const e = s.spawnEnemy('nutcracker', s.player.x + 280, s.player.y);
+  s.run.wave = 25;
+  s.shooterFire(e);
+  const shot = s.eshots.getChildren().at(-1);
+  assert.ok(Math.abs(shot.dmgVal - (7 + 25 * 0.45) * capDamageFactor(25)) < 1e-9);
+  s.eshots.getChildren().slice().forEach((b) => b.destroy());
+  s.run.wave = 5;
+  s.shooterFire(e);
+  assert.ok(Math.abs(s.eshots.getChildren().at(-1).dmgVal - (7 + 5 * 0.45)) < 1e-9, 'no change before the cap bites');
+});
+
+test('enemy cap: runs still validate server-side (the cap only ever lowers spawns)', () => {
+  const s = make('santa');
+  drive(s, 150);
+  const stats = { killPoints: s.run.killPoints, kills: s.run.kills, bosses: s.run.bosses, wave: s.run.wave, seconds: Math.floor(s.runMs / 1000), presents: s.run.presents };
+  assert.ok(validateRun(stats, stats.seconds + 2).ok);
 });

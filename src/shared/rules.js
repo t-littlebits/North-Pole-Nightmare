@@ -4,7 +4,11 @@ import { WAVE_SECONDS, MAX_POINTS_PER_KILL } from '../data/catalog.js';
 import { ADVENT_BY_DAY } from '../data/advent.js';
 
 // ---- Spawn model (the game uses these exact functions) ----
-export const ENEMY_CAP = 160;
+// Most enemies that can be alive at once. It used to be 160 (REFERENCE_CAP). Fewer enemies means a calmer, faster screen,
+// so the health and damage of each enemy are scaled up to compensate (see capCompensation below).
+export const ENEMY_CAP = 70;
+export const REFERENCE_CAP = 160;
+const ENEMY_LIFETIME_S = 6;   // rough time an enemy stays alive, used to estimate how crowded a wave gets
 export const spawnInterval = (wave) => Math.max(260, 1100 - wave * 55); // ms
 export const spawnCount = (wave) => 1 + Math.floor(wave / 4);
 
@@ -21,10 +25,25 @@ export function maxSpawns(seconds) {
 }
 
 // ---- Difficulty ----
-/** Enemy health multiplier by wave. Grows faster than before so late waves keep pace with a powered-up player. */
-export const enemyHpScale = (wave) => 1 + (wave - 1) * 0.18 + Math.pow(wave, 1.5) * 0.03;
-/** Contact damage multiplier by wave. */
-export const enemyDmgScale = (wave) => 1 + (wave - 1) * 0.06;
+/** Roughly how many enemies a wave would have alive if nothing limited it (spawn rate x typical lifetime). */
+export const demandAlive = (wave) => (1000 / spawnInterval(wave)) * spawnCount(wave) * ENEMY_LIFETIME_S;
+
+/**
+ * How much tougher each enemy must be to make up for the lower cap: the ratio between the crowd the old cap allowed
+ * and the crowd the new cap allows. It is 1 while a wave is smaller than the cap (early game) and grows once the
+ * cap starts to bite, levelling off at REFERENCE_CAP / ENEMY_CAP.
+ */
+export const capCompensation = (wave) => {
+  const demand = demandAlive(wave);
+  return Math.max(1, Math.min(REFERENCE_CAP, demand) / Math.min(ENEMY_CAP, demand));
+};
+
+/** Enemy health multiplier by wave: the base curve, times the cap compensation. */
+export const enemyHpScale = (wave) => (1 + (wave - 1) * 0.18 + Math.pow(wave, 1.5) * 0.03) * capCompensation(wave);
+/** Contact damage multiplier by wave. Health takes the full compensation; damage only its square root, so hits stay survivable. */
+export const enemyDmgScale = (wave) => (1 + (wave - 1) * 0.06) * Math.sqrt(capCompensation(wave));
+/** Same square-root compensation, for enemy projectiles. */
+export const capDamageFactor = (wave) => Math.sqrt(capCompensation(wave));
 
 // ---- Scoring ----
 export const computeScore = ({ killPoints, bosses, wave, seconds, presents }) =>

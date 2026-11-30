@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CHARACTERS, ENEMIES, BOSSES, WAVE_SECONDS, DEFAULT_WEAPONS, SKINS } from '../../data/catalog.js';
 import { rollUpgrades, applyUpgrade } from '../../data/upgrades.js';
-import { ENEMY_CAP, spawnInterval, spawnCount, computeScore, enemyHpScale, enemyDmgScale } from '../../shared/rules.js';
+import { ENEMY_CAP, spawnInterval, spawnCount, computeScore, enemyHpScale, enemyDmgScale, capDamageFactor } from '../../shared/rules.js';
 import { ARENAS } from '../../data/arenas.js';
 import { sanitizeLoadout } from '../../data/mods.js';
 import { sanitizeCosmetics } from '../../data/cosmetics.js';
@@ -750,7 +750,8 @@ export default class GameScene extends Phaser.Scene {
     const iv = spawnInterval(this.run.wave);
     while (this.spawnAcc >= iv) {
       this.spawnAcc -= iv;
-      if (this.enemies.getLength() < ENEMY_CAP) for (let i = 0; i < spawnCount(this.run.wave); i++) this.spawnRandomEnemy();
+      const room = Math.max(0, ENEMY_CAP - this.enemies.getLength());   // never go past the cap, even mid-burst
+      for (let i = 0; i < Math.min(spawnCount(this.run.wave), room); i++) this.spawnRandomEnemy();
     }
   }
 
@@ -1008,8 +1009,9 @@ export default class GameScene extends Phaser.Scene {
       case 'rage': this.rageUntil = this.runMs + 10000; label = 'RAGE +50% DMG'; break;
       case 'shield': this.shield = Math.max(this.shield, 40); this.shieldUntil = this.runMs + 10000; label = 'SHIELD'; break;
       default:
-        for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * Math.PI * 2;
+        const n = Math.max(4, Math.min(10, ENEMY_CAP - this.enemies.getLength()));   // respects the cap, but always a few
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
           this.spawnEnemy(this.pickType(), Phaser.Math.Clamp(px + Math.cos(a) * 300, 60, WORLD_W - 60), Phaser.Math.Clamp(py + Math.sin(a) * 300, 90, WORLD_H - 60));
         }
         label = 'NAUGHTY LIST!'; break;
@@ -1197,7 +1199,7 @@ export default class GameScene extends Phaser.Scene {
   shooterFire(e) {
     const a = Math.atan2(this.player.y - e.y, this.player.x - e.x);
     const w = this.run.wave, n = w >= 14 ? 3 : w >= 9 ? 2 : 1;
-    for (let i = 0; i < n; i++) this.eshot(e.x, e.y, a + (i - (n - 1) / 2) * 0.22, 190, 7 + w * 0.45);
+    for (let i = 0; i < n; i++) this.eshot(e.x, e.y, a + (i - (n - 1) / 2) * 0.22, 190, (7 + w * 0.45) * capDamageFactor(w));
     sfx('shoot');
   }
 
