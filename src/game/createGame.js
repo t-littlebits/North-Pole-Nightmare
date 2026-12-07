@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import GameScene, { VIEW_W, VIEW_H } from './scenes/GameScene.js';
+import FrostboundGameScene from './FrostboundGameScene.js';
+import { VIEW_W, VIEW_H } from './scenes/GameScene.js';
 
 export function createGame(parent, runConfig) {
   const game = new Phaser.Game({
@@ -13,7 +14,7 @@ export function createGame(parent, runConfig) {
     physics: { default: 'arcade', arcade: { debug: false } },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [GameScene],
+    scene: [FrostboundGameScene],
     callbacks: { preBoot: (g) => g.registry.set('runConfig', runConfig) }
   });
   return game;
