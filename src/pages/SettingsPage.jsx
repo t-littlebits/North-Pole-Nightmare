@@ -5,8 +5,9 @@ import { backend } from '../lib/backend/index.js';
 import { sfx } from '../game/audio.js';
 
 export default function SettingsPage() {
-  const { settings, setSetting, user, setAuthOpen, isDemo, showToast, act } = useApp();
+  const { settings, setSetting, user, setAuthOpen, isDemo, showToast, act, owns } = useApp();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const hasJackFrost = owns('skin', 'elf_jackfrost');
   const Toggle = ({ k, label, hint }) => (
     <label className="toggle"><input type="checkbox" checked={!!settings[k]} onChange={(e) => setSetting({ [k]: e.target.checked })} /><span><b>{label}</b>{hint && <small>{hint}</small>}</span></label>
   );
@@ -32,6 +33,11 @@ export default function SettingsPage() {
           </select>
         </label>
       </div>
+      {hasJackFrost && <div className="panel">
+        <h2>Jack Frost bonus</h2>
+        <p>Keep your level-up upgrades between runs. Enemies are also stronger.</p>
+        {Toggle({ k: 'frostboundUpgrades', label: 'Carry upgrades between runs', hint: 'Only applies while playing as Jack Frost. Turn it off to start fresh.' })}
+      </div>}
       <div className="panel">
         <h2>Feedback</h2>
         <p>Found a bug, or have an idea for the game? I read everything.</p>
@@ -48,7 +54,7 @@ export default function SettingsPage() {
           <div className="danger">
             <p className="muted">Demo mode keeps everything in this browser.</p>
             {user && <button className="btn ghost" onClick={() => act(() => backend.grantOwner(), 'Owner title and secret skins granted (demo only)')}>Grant myself the Owner title and secret skins</button>}
-            <button className="btn ghost" onClick={async () => { if (window.confirm('Delete all demo players and progress on this device?')) { await backend.resetAll(); showToast('Demo data cleared', 'ok'); } }}>Reset demo data</button>
+            <button className="btn ghost" onClick={async () => { if (window.confirm('Delete all demo players and progress on this device?')) { await backend.resetAll(); showToast('Demo data cleared'); } }}>Reset demo data</button>
           </div>
         )}
       </div>
