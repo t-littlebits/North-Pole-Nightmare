@@ -34,8 +34,8 @@ export default function SettingsPage() {
         </label>
       </div>
       {hasJackFrost && <div className="panel">
-        <h2>Jack Frost challenge</h2>
-        <p>Keep your level-up upgrades between Jack Frost runs. They carry into each next run while this is on; enemies have more health, move faster, and hit harder.</p>
+        <h2>Jack Frost bonus</h2>
+        <p>Keep your level-up upgrades between runs. Enemies are also stronger.</p>
         {Toggle({ k: 'frostboundUpgrades', label: 'Carry upgrades between runs', hint: 'Only applies while playing as Jack Frost. Turn it off to start fresh.' })}
       </div>}
       <div className="panel">
