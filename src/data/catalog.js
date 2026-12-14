@@ -55,7 +55,7 @@ export const SKINS = {
   snowman_festive: { id: 'snowman_festive', character: 'snowman', name: 'Top Hat Snowman', rarity: 'rare', price: 0, source: 'advent', palette: { K: '#14452f', R: '#e63946' } },
   snowman_ember: { id: 'snowman_ember', character: 'snowman', name: 'Ember Snowman', rarity: 'epic', price: 450, source: 'shop', palette: { W: '#ffd9b0', R: '#ff7a00' } },
   reindeer_classic: { id: 'reindeer_classic', character: 'reindeer', name: 'Classic Reindeer', rarity: 'common', price: 0, source: 'default', palette: {} },
-  reindeer_glow: { id: 'reindeer_glow', character: 'reindeer', name: 'Glow-Nose Reindeer', rarity: 'epic', price: 0, source: 'advent', palette: { R: '#7dfcff', A: '#9be7ff' } },
+  reindeer_glow: { id: 'reindeer_glow', character: 'reindeer', name: 'Glow-Nose Reindeer', rarity: 'epic', price: 0, source: 'advent', palette: { R: '#0aa886', A: '#9be7ff' } },
   reindeer_snow: { id: 'reindeer_snow', character: 'reindeer', name: 'Snow Reindeer', rarity: 'rare', price: 500, source: 'shop', palette: { N: '#e8eef5', D: '#9fb4c7', T: '#ffffff', A: '#c9a66b' } },
   knight_classic: { id: 'knight_classic', character: 'knight', name: 'Classic Knight', rarity: 'common', price: 0, source: 'default', palette: {} },
   knight_royal: { id: 'knight_royal', character: 'knight', name: 'Royal Knight', rarity: 'epic', price: 0, source: 'advent', palette: { S: '#ffd166', I: '#b57cff' } },
